@@ -1,5 +1,6 @@
 package com.yuhan.wagglewaggle.domain.pin.service;
 
+import com.yuhan.wagglewaggle.domain.pin.dto.VideoAccessLevel;
 import com.yuhan.wagglewaggle.domain.pin.dto.PinDetail;
 import com.yuhan.wagglewaggle.domain.pin.dto.PinDetailResponse;
 import com.yuhan.wagglewaggle.domain.pin.dto.PinDetailView;
@@ -37,7 +38,9 @@ public class PinDetailService {
      *       조회할 수 없으면 PIN_NOT_FOUND(404).</li>
      *   <li>ACTIVE 핀에 blurredVideoKey·thumbnailKey가 하나라도 없으면 부분 응답을 내지 않고
      *       PIN_DETAIL_FETCH_FAILED(500).</li>
-     *   <li>블러 영상·썸네일 Presigned GET URL을 발급한다. 하나라도 실패하면 부분 응답을 내지 않고
+     *   <li>썸네일 Presigned GET URL은 항상, 영상 URL은 열람 권한(OWNER·UNLOCKED)이 있을 때만 발급한다.
+     *       미결제(PREVIEW_BLURRED)에게는 videoUrl=null — 화면 블러만으로 가리면 응답의 URL을 꺼내
+     *       결제 없이 영상을 받을 수 있었다. 하나라도 실패하면 부분 응답을 내지 않고
      *       MEDIA_URL_ISSUE_FAILED(503).</li>
      * </ol>
      * 위 명시적 오류 외의 예기치 못한 조회 실패는 PIN_DETAIL_FETCH_FAILED(500)로 매핑한다.
@@ -83,7 +86,10 @@ public class PinDetailService {
             throw new CustomException(ErrorCode.PIN_DETAIL_FETCH_FAILED);
         }
 
-        String videoUrl = createDownloadUrl(detail.blurredVideoKey());
+        // 영상은 유료 정보다. 미결제 사용자에게는 URL 자체를 내보내지 않는다(결제 시 unlock 응답으로 받는다).
+        String videoUrl = canWatchVideo(access.videoAccess())
+                ? createDownloadUrl(detail.blurredVideoKey())
+                : null;
         String thumbnailUrl = createDownloadUrl(detail.thumbnailKey());
 
         PinDetailResponse.PlaceDetail place = new PinDetailResponse.PlaceDetail(
@@ -124,6 +130,10 @@ public class PinDetailService {
             log.error("Presigned GET URL 발급 실패", e);
             throw new CustomException(ErrorCode.MEDIA_URL_ISSUE_FAILED);
         }
+    }
+
+    private boolean canWatchVideo(VideoAccessLevel level) {
+        return level == VideoAccessLevel.OWNER || level == VideoAccessLevel.UNLOCKED;
     }
 
     private boolean isBlank(String value) {

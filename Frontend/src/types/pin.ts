@@ -108,10 +108,10 @@ export type PinPlaceSummary = {
  *
  * 서버가 보낸 그대로다. 화면은 이 타입을 쓰지 않고, API 경계에서 `PinDetail`로 바꾼 값을 쓴다.
  *
- * 영상이 **하나**다. `videoUrl`은 AI가 얼굴을 가린 최종 영상이고, 접근 수준과 상관없이 같은
- * 값이 온다(`PinDetailService`가 언제나 `blurredVideoKey`로 발급한다). 결제로 받는
- * `PinUnlockResult.videoUrl`도 같은 키다 — 결제는 접근 권한과 크레딧을 처리할 뿐 다른 영상을
- * 주지 않는다. 그래서 열람 전 가림은 화면에서 처리한다(`PinDetailMedia`).
+ * 영상이 **하나**다. `videoUrl`은 AI가 얼굴을 가린 최종 영상이고, 열람 권한이 있을 때만 온다
+ * (`OWNER`·`UNLOCKED`). 미결제(`PREVIEW_BLURRED`)에는 `null`이다 — 예전에는 모두에게 같은 URL을
+ * 주고 화면 블러로만 가려, 응답에서 URL을 꺼내면 결제 없이 영상을 받을 수 있었다.
+ * 결제하면 `PinUnlockResult.videoUrl`로 같은 영상을 받는다.
  */
 export type PinDetailResponse = {
   pinId: PinId;
@@ -127,7 +127,7 @@ export type PinDetailResponse = {
   tags: string[];
   videoAccess: PinVideoAccess;
   isEvaluated: boolean | null;
-  /** 얼굴을 가린 최종 영상의 signed URL. 접근 수준과 무관하게 같은 값이 온다. */
+  /** 얼굴을 가린 최종 영상의 signed URL. `PREVIEW_BLURRED`(미결제)에는 null이다. */
   videoUrl: string | null;
   /** 썸네일 이미지의 signed URL. 목록·공유 카드에 쓸 수 있다. */
   thumbnailUrl: string | null;
@@ -170,9 +170,8 @@ export type PinDetail = {
   /**
    * 열람 전에 보여줄 영상.
    *
-   * 서버가 접근 수준에 따라 다른 영상을 주지는 않는다(`PinDetailResponse` 설명 참고).
-   * 같은 URL을 담아 두고 가리는 일은 화면이 한다. 서버가 나중에 미리보기용 영상을 따로 주면
-   * 이 값만 그것으로 바꾸면 된다.
+   * 미결제에는 서버가 영상 URL을 주지 않으므로 대개 null이고, 화면은 시안 영상을 흐려서 보여준다.
+   * 서버가 나중에 미리보기용 영상을 따로 주면 이 값만 그것으로 바꾸면 된다.
    */
   previewUrl: string | null;
   /** 썸네일 이미지. 아직 화면에서 쓰지 않지만 응답에 있어 함께 들고 다닌다. */

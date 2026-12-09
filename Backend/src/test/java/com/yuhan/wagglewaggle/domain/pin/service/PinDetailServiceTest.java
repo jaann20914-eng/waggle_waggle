@@ -128,9 +128,9 @@ class PinDetailServiceTest {
     }
 
     @Test
-    void OWNER_UNLOCKED_PREVIEW_BLURRED_모두_동일한_블러_영상과_썸네일_URL을_발급한다() {
+    void OWNER와_UNLOCKED는_영상과_썸네일_URL을_모두_받는다() {
         stubUrls();
-        for (PinViewerAccess access : List.of(ownerAccess(), unlockedAccess(), previewAccess())) {
+        for (PinViewerAccess access : List.of(ownerAccess(), unlockedAccess())) {
             given(pinDetailQueryService.getPinDetail(PIN_ID, MEMBER_ID)).willReturn(view(access));
 
             PinDetailResponse res = service.getPinDetail(PIN_ID_STR, MEMBER_ID);
@@ -138,6 +138,21 @@ class PinDetailServiceTest {
             assertThat(res.videoUrl()).isEqualTo(VIDEO_URL);
             assertThat(res.thumbnailUrl()).isEqualTo(THUMBNAIL_URL);
         }
+    }
+
+    @Test
+    void 미결제_PREVIEW_BLURRED에는_영상_URL을_발급하지_않고_썸네일만_준다() {
+        given(pinDetailQueryService.getPinDetail(PIN_ID, MEMBER_ID)).willReturn(view(previewAccess()));
+        stubUrls();
+
+        PinDetailResponse res = service.getPinDetail(PIN_ID_STR, MEMBER_ID);
+
+        assertThat(res.videoAccess()).isEqualTo(VideoAccessLevel.PREVIEW_BLURRED);
+        assertThat(res.videoUrl()).isNull();
+        assertThat(res.thumbnailUrl()).isEqualTo(THUMBNAIL_URL);
+        // 영상 키로는 서명 자체를 하지 않는다 — 응답 밖으로 URL이 새어 나갈 경로가 없다.
+        verify(s3PresignedUrlGenerator, never()).createDownloadUrl(BLURRED_KEY);
+        verify(s3PresignedUrlGenerator).createDownloadUrl(THUMBNAIL_KEY);
     }
 
     @Test
