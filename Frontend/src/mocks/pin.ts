@@ -1,4 +1,4 @@
-import { Image } from 'react-native';
+import { Asset } from 'expo-asset';
 import { ApiError } from '@/api/client';
 import type {
   PinDeleteResult,
@@ -94,7 +94,7 @@ export function registerMockPinScenario(pinId: PinId, scenario: PinDetailScenari
  * - 열람 가능(`UNLOCKED`·`OWNER`)에는 `videoUrl`을 빈 문자열로 둬서 번들 시안 영상으로 폴백한다.
  */
 const MOCK_THUMBNAIL_URL: string | null =
-  Image.resolveAssetSource(require('../../assets/images/mock-pin-thumbnail.jpg'))?.uri ?? null;
+  Asset.fromModule(require('../../assets/images/mock-pin-thumbnail.jpg')).uri ?? null;
 
 function createBaseDetail(): PinDetailResponse {
   return {
