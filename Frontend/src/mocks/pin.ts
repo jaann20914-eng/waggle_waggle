@@ -1,3 +1,4 @@
+import { Image } from 'react-native';
 import { ApiError } from '@/api/client';
 import type {
   PinDeleteResult,
@@ -86,10 +87,15 @@ export function registerMockPinScenario(pinId: PinId, scenario: PinDetailScenari
 /**
  * 모든 시나리오가 공유하는 본문.
  *
- * `videoUrl`은 빈 문자열이다. Object Storage signed URL이 아직 없어서 화면이 번들에 포함된
- * 디자인 시안 영상으로 폴백하도록 두었다. 서버는 접근 수준과 무관하게 같은 영상 하나를 주므로
- * 목업도 미리보기용 URL을 따로 두지 않는다.
+ * 서버와 같은 규칙을 따른다.
+ * - 미결제(`PREVIEW_BLURRED`)에는 영상 URL을 주지 않고(`null`) 썸네일만 준다. 썸네일은 번들에
+ *   넣은 현장 사진(`mock-pin-thumbnail.jpg`, 시안 영상의 한 장면)이라 결제 전 블러 화면을
+ *   서버 없이 확인할 수 있다.
+ * - 열람 가능(`UNLOCKED`·`OWNER`)에는 `videoUrl`을 빈 문자열로 둬서 번들 시안 영상으로 폴백한다.
  */
+const MOCK_THUMBNAIL_URL: string | null =
+  Image.resolveAssetSource(require('../../assets/images/mock-pin-thumbnail.jpg'))?.uri ?? null;
+
 function createBaseDetail(): PinDetailResponse {
   return {
     pinId: mockPinId(1),
@@ -111,8 +117,8 @@ function createBaseDetail(): PinDetailResponse {
     tags: ['좌석없음', '콘센트', '조용함'],
     videoAccess: 'PREVIEW_BLURRED',
     isEvaluated: null,
-    videoUrl: '',
-    thumbnailUrl: null,
+    videoUrl: null,
+    thumbnailUrl: MOCK_THUMBNAIL_URL,
     canRequestChat: false,
     chatRequestState: 'NONE',
   };
