@@ -175,6 +175,24 @@ export default function PinCreateScreen() {
   const dismissError = usePinPublishStore((state) => state.dismissError);
   const resetPublish = usePinPublishStore((state) => state.reset);
 
+  /**
+   * 등록 · 수정을 이미 보냈는지.
+   *
+   * 버튼은 진행 화면이 뜨면 사라지지만, 그 전에 빠르게 두 번 누르면 같은 프레임 안에서
+   * `submit`이 두 번 불렸다. 그러면 발급 · 업로드가 두 번 시작돼 같은 영상을 두 번 올렸다
+   * (뒤 시도만 반영되지만 앞 시도의 요청은 그대로 나간다). 상태(phase)는 다음 렌더에야
+   * 바뀌므로 렌더와 무관한 ref로 막는다. 진행이 끝나 idle로 돌아오거나 오류가 나면 풀린다.
+   */
+  const submittingRef = useRef(false);
+
+  useEffect(() => {
+    if (phase === 'idle' || phase === 'done') submittingRef.current = false;
+  }, [phase]);
+
+  useEffect(() => {
+    if (error) submittingRef.current = false;
+  }, [error]);
+
   useEffect(() => {
     if (focused) {
       logWrite('초점 받음');
@@ -236,6 +254,7 @@ export default function PinCreateScreen() {
   }, []);
 
   const submit = () => {
+    if (submittingRef.current) return;
     /*
       내용 검증은 생성 · 수정이 함께 지나간다.
 
@@ -285,6 +304,7 @@ export default function PinCreateScreen() {
         수정은 영상이 필수가 아니다. 기존 영상은 서버에 있고, 다시 찍었을 때만 교체된다.
         장소도 이미 정해져 있으므로 확인하지 않는다.
       */
+      submittingRef.current = true;
       edit(mode.pinId, initialDraft, form.draft);
       return;
     }
@@ -305,6 +325,7 @@ export default function PinCreateScreen() {
       return;
     }
 
+    submittingRef.current = true;
     publish(form.draft);
   };
 
