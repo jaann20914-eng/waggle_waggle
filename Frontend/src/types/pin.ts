@@ -170,11 +170,11 @@ export type PinDetail = {
   /**
    * 열람 전에 보여줄 영상.
    *
-   * 미결제에는 서버가 영상 URL을 주지 않으므로 대개 null이고, 화면은 시안 영상을 흐려서 보여준다.
+   * 미결제에는 서버가 영상 URL을 주지 않으므로 대개 null이고, 화면은 `thumbnailUrl`을 흐려서 보여준다.
    * 서버가 나중에 미리보기용 영상을 따로 주면 이 값만 그것으로 바꾸면 된다.
    */
   previewUrl: string | null;
-  /** 썸네일 이미지. 아직 화면에서 쓰지 않지만 응답에 있어 함께 들고 다닌다. */
+  /** 썸네일 이미지. 결제 전 상세 상단에 흐려서 보여준다 (`PinDetailMedia`). */
   thumbnailUrl: string | null;
   canRequestChat: boolean;
   chatRequestState: PinChatRequestState;

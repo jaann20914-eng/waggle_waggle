@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import type { ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { VideoView } from 'expo-video';
@@ -43,6 +43,23 @@ const PLACEHOLDER_MEDIA = require('../../../../assets/videos/video-pin-crowd.mp4
  */
 const PREVIEW_BLUR_RADIUS = 24;
 
+/**
+ * 결제 전 썸네일에 거는 블러 반경(px).
+ *
+ * 서버는 미결제에게 영상 URL을 주지 않고 썸네일만 준다. 이미지는 `Image`의 `blurRadius`로
+ * 흐린다 — 영상과 달리 이미지 블러는 안드로이드 11 이하에서도 동작한다.
+ */
+const PREVIEW_IMAGE_BLUR_RADIUS = 24;
+
+/** 화면을 가득 채우는 위치. */
+const FILL_STYLE = {
+  position: 'absolute',
+  top: 0,
+  right: 0,
+  bottom: 0,
+  left: 0,
+} as const;
+
 /** 결제 전 영상에 거는 블러. 프레임을 그대로 채운다. */
 const PREVIEW_BLUR_STYLE: ViewStyle = {
   position: 'absolute',
@@ -69,15 +86,20 @@ export interface PinDetailMediaProps {
   unlocked: boolean;
   /** 열람 가능할 때 서버가 준 원본 URL. */
   videoUrl: string | null;
-  /** 열람 전에 서버가 준 미리보기 URL. */
+  /** 열람 전에 서버가 준 미리보기 URL. 미결제에는 서버가 영상 URL을 주지 않아 대개 null이다. */
   previewUrl: string | null;
+  /** 썸네일 URL. 미결제이고 미리보기 영상이 없으면 이 이미지를 흐려서 보여준다. */
+  thumbnailUrl: string | null;
 }
 
 /**
  * 핀 상세 상단의 현장 영상.
  *
- * 결제 여부와 무관하게 무한 반복 재생한다. 미리보기 단계에서도 정지 화면이 아니라
- * 움직이는 화면을 보여줘야 "지금 현장"이라는 게 전달된다.
+ * 열람할 수 있으면 영상을 무한 반복 재생한다.
+ *
+ * 결제 전에는 서버가 영상 URL을 내려주지 않는다(응답에서 URL을 꺼내 결제 없이 보는 것을 막기 위해).
+ * 그래서 **실제 현장의 썸네일**을 흐려서 보여준다. 예전처럼 시안 영상을 흐리면 어느 핀이든
+ * 같은 화면이 나와 "이 현장"이라는 느낌이 사라진다. 썸네일도 없을 때만 시안 영상을 쓴다.
  *
  * 소리는 음소거로 시작하고 사용자가 버튼을 눌러야 켜진다. 화면에 들어오자마자
  * 소리가 나면 안 되고, 웹은 음소거가 아니면 자동재생 자체가 막힌다.
@@ -85,11 +107,17 @@ export interface PinDetailMediaProps {
  *
  * 결제 전에 가리는 방법은 `PREVIEW_BLUR_RADIUS` 설명을 참고한다.
  */
-export function PinDetailMedia({ unlocked, videoUrl, previewUrl }: PinDetailMediaProps) {
-  // 열람 전에는 미리보기만 내려온다. 둘 다 비어 있으면 시안 영상으로 대체한다.
+export function PinDetailMedia({ unlocked, videoUrl, previewUrl, thumbnailUrl }: PinDetailMediaProps) {
+  // 열람 전에는 미리보기 영상이 있으면 그것을, 없으면 썸네일을 흐려서 쓴다. 둘 다 없으면 시안 영상.
   const mediaUrl = unlocked ? videoUrl : previewUrl;
-  const usesPlaceholder = !mediaUrl;
-  const source: VideoSource = usesPlaceholder ? warmedVideoSource(PLACEHOLDER_MEDIA) : { uri: mediaUrl };
+  const showsThumbnail = !unlocked && !mediaUrl && !!thumbnailUrl;
+  const usesPlaceholder = !mediaUrl && !showsThumbnail;
+  // 썸네일을 보여줄 때는 영상을 싣지 않는다 — 보이지도 않는 시안 영상을 받을 이유가 없다.
+  const source: VideoSource = showsThumbnail
+    ? null
+    : mediaUrl
+      ? { uri: mediaUrl }
+      : warmedVideoSource(PLACEHOLDER_MEDIA);
 
   const [muted, setMuted] = useState(true);
 
@@ -106,7 +134,8 @@ export function PinDetailMedia({ unlocked, videoUrl, previewUrl }: PinDetailMedi
    * 튀었다**(2026-08-05). 같은 영상의 서명만 갱신된 재조회에서는 되돌리지 않는다(플레이어도
    * 다시 싣지 않는다 — `useAutoplayVideo`).
    */
-  const mediaKey = mediaUrl ? mediaUrl.split('?')[0] : 'placeholder';
+  const displayedUrl = showsThumbnail ? thumbnailUrl : mediaUrl;
+  const mediaKey = displayedUrl ? displayedUrl.split('?')[0] : 'placeholder';
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -131,8 +160,8 @@ export function PinDetailMedia({ unlocked, videoUrl, previewUrl }: PinDetailMedi
    * 스스로 다시 시작하지 않는다. 이미 재생 중이면 이 호출은 아무 일도 하지 않는다.
    */
   useEffect(() => {
-    player.play();
-  }, [player, unlocked]);
+    if (!showsThumbnail) player.play();
+  }, [player, unlocked, showsThumbnail]);
 
   const toggleMuted = useCallback(() => setMuted((previous) => !previous), []);
 
@@ -154,6 +183,17 @@ export function PinDetailMedia({ unlocked, videoUrl, previewUrl }: PinDetailMedi
       {/* 결제 전에는 영상을 감싼 뷰에 블러를 걸어 함께 흐려지게 한다. */}
       {unlocked ? (
         video
+      ) : showsThumbnail ? (
+        <Image
+          source={{ uri: thumbnailUrl }}
+          style={FILL_STYLE}
+          resizeMode="cover"
+          blurRadius={PREVIEW_IMAGE_BLUR_RADIUS}
+          onLoad={() => setReady(true)}
+          // 썸네일을 못 받아도 로딩이 끝없이 돌지 않게 한다. 덮개·블러는 그대로 남는다.
+          onError={() => setReady(true)}
+          accessibilityIgnoresInvertColors
+        />
       ) : (
         <View style={PREVIEW_BLUR_STYLE} pointerEvents="none">
           {video}
