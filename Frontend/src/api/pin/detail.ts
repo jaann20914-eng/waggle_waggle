@@ -20,8 +20,8 @@ function requestPinDetail(pinId: PinId): Promise<PinDetailResponse> {
  *
  * 두 가지가 다르다.
  * - 혼잡 단계가 서버 enum에서 프론트 공용 토큰으로 바뀐다
- * - 열람 전 자리에 `videoUrl`을 그대로 넣는다. 미결제에는 서버가 null을 주므로 화면은 시안 영상을
- *   흐려 보여주고, 결제 후 unlock 응답의 URL로 바꾼다 (`types/pin.ts`의 `PinDetailResponse` 설명 참고)
+ * - 영상이 하나뿐이라 열람 전·후 자리에 같은 URL을 넣는다. 가리는 일은 화면이 한다
+ *   (`types/pin.ts`의 `PinDetailResponse` 설명 참고)
  */
 function toPinDetail(response: PinDetailResponse): PinDetail {
   return {
